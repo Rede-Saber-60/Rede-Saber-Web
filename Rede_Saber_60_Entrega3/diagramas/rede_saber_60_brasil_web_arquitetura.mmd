@@ -1,0 +1,34 @@
+flowchart TB
+  IBGE[IBGE / SIDRA] --> ETL[Python: ingestão nacional]
+  INEP[INEP / Censo Escolar] --> ETL
+  MDS[MDS / CadÚnico agregado] -.-> ETL
+  CNES[DATASUS / CNES] -.-> ETL
+
+  subgraph DADOS[Pipeline público — Brasil inteiro]
+    ETL --> BR[Bronze: dados brutos nacionais]
+    BR --> SI[Silver: limpeza, padronização e códigos IBGE]
+    SI --> GOLD[Gold: fatos e dimensões nacionais]
+    GOLD --> OBS[(PostgreSQL: esquema obs)]
+  end
+
+  subgraph PLATAFORMA[Domínio restrito — registros sintéticos]
+    MOCK[Mocks de gov.br, CPF, certidão e saúde] -.-> RULES[Spring Boot: cadastro, triagem, consentimento e encontros]
+    RULES --> PLAT[(PostgreSQL: esquema plat)]
+    RULES --> ML[Modelo preditivo explicável / dados sintéticos]
+    PLAT --> AGG[Agregação e controle de publicação]
+  end
+
+  WEB[Portal React: Observatório público + gestão restrita] <--> API[API Spring Boot: /obs público; /plat com autenticação]
+  API --> OBS
+  API --> RULES
+  AGG -. apenas agregados aprovados .-> OBS
+  WEB --> FILTRO[Seleção da UF na consulta: MG, SP, RJ... ou Brasil]
+
+  classDef fonte fill:#e7f3fa,stroke:#3683b0,color:#133651
+  classDef dado fill:#e9f8f2,stroke:#31916b,color:#164b38
+  classDef privado fill:#fff2df,stroke:#bd862c,color:#654214
+  classDef interface fill:#eeeeff,stroke:#7771b8,color:#2b2768
+  class IBGE,INEP,MDS,CNES fonte
+  class ETL,BR,SI,GOLD,OBS dado
+  class RULES,PLAT,MOCK,ML,AGG privado
+  class WEB,API,FILTRO interface

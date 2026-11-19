@@ -1,0 +1,1689 @@
+openapi: 3.1.1
+info:
+  title: Rede Saber 60+ — API proposta (Brasil, interface web)
+  version: 0.2.0
+  description: Contrato acadêmico proposto para a Entrega 3. A base pública contempla todas as UFs e municípios
+    do Brasil; o filtro opcional uf é aplicado nas consultas, não na ingestão nem na Silver/Gold. A aplicação
+    possui uma única interface web React (Observatório público e Plataforma de Encontros autenticada). Rotas
+    /obs são públicas, rotas /plat exigem autenticação e perfil autorizado. Todos os dados pessoais e integrações
+    restritas (gov.br, CPF, antecedentes e saúde) são simulados. Endpoints especificados, ainda não implementados.
+servers:
+- url: http://localhost:8080
+  description: Exemplo de ambiente local (não é implantação existente)
+tags:
+- name: Observatório
+  description: Indicadores públicos sem dados pessoais
+- name: Cadastro
+  description: Cadastro sintético de idosos, responsáveis e autorizações
+- name: Triagem
+  description: Saberes, disponibilidade e certidão mock
+- name: Encontros
+  description: Pedidos institucionais, sugestões, aprovação e registro
+- name: Predição
+  description: Resultado explicável usando dados sintéticos
+paths:
+  /obs/ufs:
+    get:
+      tags:
+      - Observatório
+      summary: Listar UFs disponíveis para filtro do painel web
+      operationId: listarUfs
+      description: Lista estados e Distrito Federal para compor o seletor da página web. Não retorna informações
+        pessoais.
+      responses:
+        '200':
+          description: UFs disponíveis
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UF'
+  /obs/resumo:
+    get:
+      tags:
+      - Observatório
+      summary: Consultar panorama territorial do Brasil ou de uma UF
+      operationId: obterResumoTerritorial
+      description: Retorna indicadores agregados de fontes públicas. Com uf=MG mostra Minas Gerais; sem uf
+        mostra Brasil. Cada indicador informa sua origem e ano de referência.
+      parameters:
+      - $ref: '#/components/parameters/UFQuery'
+      responses:
+        '200':
+          description: Indicadores agregados do território solicitado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumoTerritorial'
+        '400':
+          description: UF inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /obs/municipios:
+    get:
+      tags:
+      - Observatório
+      summary: Listar municípios do Brasil, com filtro opcional de UF
+      operationId: get__obs_municipios
+      description: Consulta pública nacional; o filtro uf é aplicado na leitura dos indicadores carregados.
+        A base permanece nacional, e a listagem é paginada.
+      parameters:
+      - $ref: '#/components/parameters/UFQuery'
+      - name: pagina
+        in: query
+        required: false
+        description: Página dos municípios na ordenação por código IBGE.
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: tamanho_pagina
+        in: query
+        required: false
+        description: Quantidade de municípios por página.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaMunicipios'
+  /obs/municipios/{cod_ibge}/indicadores:
+    get:
+      tags:
+      - Observatório
+      summary: Consultar indicadores de qualquer município brasileiro
+      operationId: get__obs_municipios__cod_ibge__indicadores
+      description: Consulta os indicadores do código municipal informado, independentemente da UF. Cada indicador
+        conserva fonte e ano de referência; não confunde séries históricas distintas.
+      parameters:
+      - name: cod_ibge
+        in: path
+        description: Município IBGE de sete dígitos
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{7}$
+          minLength: 7
+          maxLength: 7
+          description: Código IBGE municipal com sete caracteres; aceita municípios de todas as UFs brasileiras.
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndicadoresMunicipio'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /obs/prioridades:
+    get:
+      tags:
+      - Observatório
+      summary: Listar oportunidades por município no Brasil, filtráveis por UF
+      operationId: get__obs_prioridades
+      description: Ranking exploratório nacional; se uf for informado, retorna apenas municípios daquela UF.
+        A metodologia usa exclusivamente fontes públicas/agregadas.
+      parameters:
+      - $ref: '#/components/parameters/UFQuery'
+      - name: limite
+        in: query
+        description: Máximo de resultados
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PrioridadeMunicipio'
+  /plat/idosos:
+    post:
+      tags:
+      - Cadastro
+      summary: Cadastrar idoso por titular ou responsável
+      operationId: post__plat_idosos
+      description: Identidade de quem preencheu o cadastro deve ser extraída do token e auditada. A criação
+        não confere automaticamente elegibilidade.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdosoCriacao'
+      responses:
+        '201':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdosoResumo'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '400':
+          description: Requisição inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: Conflito com estado atual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - idoso
+      - familiar
+      - cuidador
+      - profissional_cras
+  /plat/idosos/{id_idoso}/vinculos:
+    post:
+      tags:
+      - Cadastro
+      summary: Solicitar vínculo de responsável com idoso
+      operationId: post__plat_idosos__id_idoso__vinculos
+      description: Não tornar vínculo ativo antes de verificar autorização válida e escopo de acesso.
+      parameters:
+      - name: id_idoso
+        in: path
+        description: Identificador interno do idoso
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VinculoCriacao'
+      responses:
+        '201':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VinculoResumo'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: Conflito com estado atual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - idoso
+      - familiar
+      - cuidador
+      - profissional_cras
+  /plat/vinculos/{id_vinculo}/revogacao:
+    patch:
+      tags:
+      - Cadastro
+      summary: Revogar acesso do responsável
+      operationId: patch__plat_vinculos__id_vinculo__revogacao
+      description: Revogação interrompe acesso imediatamente; mantém trilha mínima de auditoria justificada.
+      parameters:
+      - name: id_vinculo
+        in: path
+        description: Identificador do vínculo
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevogacaoVinculo'
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VinculoResumo'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: Conflito com estado atual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - idoso
+      - administrador_autorizado
+  /plat/consentimentos:
+    post:
+      tags:
+      - Cadastro
+      summary: Registrar consentimento ou autorização
+      operationId: post__plat_consentimentos
+      description: Registra finalidade, versão do termo, canal e autoria validada. A autorização só vale quando
+        a legitimidade do signatário for verificada.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentimentoCriacao'
+      responses:
+        '201':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentimentoResumo'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '400':
+          description: Requisição inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - idoso
+      - responsavel_legal
+      - familiar
+      - cuidador
+  /plat/criancas/{id_crianca}/autorizacoes:
+    post:
+      tags:
+      - Cadastro
+      summary: Registrar autorização do responsável legal
+      operationId: post__plat_criancas__id_crianca__autorizacoes
+      description: Dados de crianças são sintéticos no MVP. Verificação de legitimidade do responsável legal
+        é uma regra obrigatória.
+      parameters:
+      - name: id_crianca
+        in: path
+        description: Identificador sintético da criança
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutorizacaoCriancaCriacao'
+      responses:
+        '201':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroCriado'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - responsavel_legal
+  /plat/idosos/{id_idoso}/saberes:
+    post:
+      tags:
+      - Triagem
+      summary: Registrar saber do idoso
+      operationId: post__plat_idosos__id_idoso__saberes
+      description: Registrar saber do idoso
+      parameters:
+      - name: id_idoso
+        in: path
+        description: Identificador do idoso
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaberCriacao'
+      responses:
+        '201':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroCriado'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - idoso
+      - responsavel_autorizado
+      - profissional_cras
+  /plat/idosos/{id_idoso}/disponibilidades:
+    post:
+      tags:
+      - Triagem
+      summary: Registrar horário e deslocamento
+      operationId: post__plat_idosos__id_idoso__disponibilidades
+      description: Registrar horário e deslocamento
+      parameters:
+      - name: id_idoso
+        in: path
+        description: Identificador do idoso
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisponibilidadeCriacao'
+      responses:
+        '201':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroCriado'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - idoso
+      - responsavel_autorizado
+      - profissional_cras
+  /plat/idosos/{id_idoso}/certidoes/validacao-mock:
+    post:
+      tags:
+      - Triagem
+      summary: Simular certidão de antecedentes
+      operationId: post__plat_idosos__id_idoso__certidoes_validacao_mock
+      description: MOCK. Não recebe nem verifica documentos reais. O backend apenas simula status e validade
+        para testar elegibilidade.
+      parameters:
+      - name: id_idoso
+        in: path
+        description: Identificador do idoso
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertidaoMockEntrada'
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertidaoMockResultado'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - equipe_triagem
+  /plat/pedidos:
+    post:
+      tags:
+      - Encontros
+      summary: Criar pedido de atividade institucional
+      operationId: post__plat_pedidos
+      description: Servidor verifica se o usuário pertence à instituição informada.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoCriacao'
+      responses:
+        '201':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoResumo'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '400':
+          description: Requisição inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - coordenacao
+      - professor
+      - profissional_cras
+  /plat/pedidos/{id_pedido}/sugestoes:
+    get:
+      tags:
+      - Encontros
+      summary: Consultar sugestões de idosos elegíveis
+      operationId: get__plat_pedidos__id_pedido__sugestoes
+      description: Triagem, certidão regular/válida, saber, horário, raio de deslocamento e consentimentos
+        são pré-condições. Coordenação aprova cada sugestão.
+      parameters:
+      - name: id_pedido
+        in: path
+        description: Identificador do pedido
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SugestaoPareamento'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - coordenacao
+  /plat/pareamentos/{id_pareamento}/aprovacao:
+    post:
+      tags:
+      - Encontros
+      summary: Aprovar ou rejeitar pareamento
+      operationId: post__plat_pareamentos__id_pareamento__aprovacao
+      description: Apenas coordenação vinculada à instituição do pedido pode aprovar. Revalida certidão, autorização
+        e elegibilidade no momento da aprovação.
+      parameters:
+      - name: id_pareamento
+        in: path
+        description: Identificador da sugestão
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AprovacaoCriacao'
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AprovacaoResultado'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: Conflito com estado atual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - coordenacao
+  /plat/pareamentos/{id_pareamento}/encontros:
+    post:
+      tags:
+      - Encontros
+      summary: Agendar encontro supervisionado
+      operationId: post__plat_pareamentos__id_pareamento__encontros
+      description: Encontro somente em escola, CRAS ou biblioteca autorizada e com supervisor designado.
+      parameters:
+      - name: id_pareamento
+        in: path
+        description: Pareamento aprovado
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EncontroCriacao'
+      responses:
+        '201':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncontroResumo'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: Conflito com estado atual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - coordenacao
+  /plat/encontros/{id_encontro}/presencas:
+    post:
+      tags:
+      - Encontros
+      summary: Registrar presença do idoso
+      operationId: post__plat_encontros__id_encontro__presencas
+      description: O backend valida que o usuário tem vínculo com a instituição do encontro.
+      parameters:
+      - name: id_encontro
+        in: path
+        description: Identificador do encontro
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresencaCriacao'
+      responses:
+        '201':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroCriado'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: Conflito com estado atual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '422':
+          description: Regra de negócio não atendida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - coordenacao
+      - professor
+      - profissional_cras
+  /plat/pareamentos/{id_pareamento}/predicao:
+    get:
+      tags:
+      - Predição
+      summary: Consultar probabilidade explicável de continuidade
+      operationId: get__plat_pareamentos__id_pareamento__predicao
+      description: Predição treinada com dados sintéticos. Nunca substitui a decisão da coordenação ou as regras
+        de proteção infantil.
+      parameters:
+      - name: id_pareamento
+        in: path
+        description: Identificador do pareamento
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Operação concluída
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PredicaoContinuidade'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Perfil ou vínculo não autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+      security:
+      - BearerAuth: []
+      x-roles-permitidos:
+      - coordenacao
+      - equipe_triagem
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT de demonstração, não é o token real do gov.br. Autorização por perfil deve ser verificada
+        no backend.
+  schemas:
+    Erro:
+      type: object
+      properties:
+        codigo:
+          type: string
+        mensagem:
+          type: string
+        id_rastreio:
+          type: string
+      required:
+      - codigo
+      - mensagem
+      additionalProperties: false
+    Municipio:
+      type: object
+      properties:
+        cod_ibge:
+          type: string
+          pattern: ^[0-9]{7}$
+          minLength: 7
+          maxLength: 7
+          description: Código IBGE municipal com sete caracteres; aceita municípios de todas as UFs brasileiras.
+        nome:
+          type: string
+        uf:
+          type: string
+          enum:
+          - AC
+          - AL
+          - AM
+          - AP
+          - BA
+          - CE
+          - DF
+          - ES
+          - GO
+          - MA
+          - MG
+          - MS
+          - MT
+          - PA
+          - PB
+          - PE
+          - PI
+          - PR
+          - RJ
+          - RN
+          - RO
+          - RR
+          - RS
+          - SC
+          - SE
+          - SP
+          - TO
+      required:
+      - cod_ibge
+      - nome
+      - uf
+      additionalProperties: false
+    Indicador:
+      type: object
+      properties:
+        nome:
+          type: string
+        valor:
+          type:
+          - number
+          - 'null'
+        unidade:
+          type: string
+        ano_referencia:
+          type: integer
+          minimum: 0
+        fonte:
+          type: string
+        observacao:
+          type: string
+          description: Indica dado suprimido, indisponibilidade ou método quando cabível
+      required:
+      - nome
+      - valor
+      - unidade
+      - ano_referencia
+      - fonte
+      additionalProperties: false
+    IndicadoresMunicipio:
+      type: object
+      properties:
+        municipio:
+          $ref: '#/components/schemas/Municipio'
+        indicadores:
+          type: array
+          items:
+            $ref: '#/components/schemas/Indicador'
+      required:
+      - municipio
+      - indicadores
+      additionalProperties: false
+    PrioridadeMunicipio:
+      type: object
+      properties:
+        municipio:
+          $ref: '#/components/schemas/Municipio'
+        indice_oportunidade:
+          type: number
+          minimum: 0
+          maximum: 1
+        metodologia:
+          type: string
+        fontes:
+          type: array
+          items:
+            type: string
+      required:
+      - municipio
+      - indice_oportunidade
+      - metodologia
+      - fontes
+      additionalProperties: false
+    IdosoCriacao:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 2
+        data_nascimento:
+          type: string
+          format: date
+        cod_ibge:
+          type: string
+          pattern: ^[0-9]{7}$
+          minLength: 7
+          maxLength: 7
+          description: Código IBGE municipal com sete caracteres; aceita municípios de todas as UFs brasileiras.
+        autonomia_declarada:
+          type: string
+          enum:
+          - autonomo
+          - apoiado
+      required:
+      - nome
+      - data_nascimento
+      - cod_ibge
+      additionalProperties: false
+    IdosoResumo:
+      type: object
+      properties:
+        id_idoso:
+          type: string
+          format: uuid
+        status_cadastro:
+          type: string
+          enum:
+          - pendente
+          - em_triagem
+          - aprovado
+          - inativo
+        cod_ibge:
+          type: string
+          pattern: ^[0-9]{7}$
+          minLength: 7
+          maxLength: 7
+          description: Código IBGE municipal com sete caracteres; aceita municípios de todas as UFs brasileiras.
+      required:
+      - id_idoso
+      - status_cadastro
+      - cod_ibge
+      additionalProperties: false
+    VinculoCriacao:
+      type: object
+      properties:
+        id_usuario_responsavel:
+          type: string
+          format: uuid
+        tipo_vinculo:
+          type: string
+          enum:
+          - filho
+          - neto
+          - cuidador
+          - profissional_cras
+          - outro
+        id_consentimento:
+          type: string
+          format: uuid
+      required:
+      - id_usuario_responsavel
+      - tipo_vinculo
+      - id_consentimento
+      additionalProperties: false
+    VinculoResumo:
+      type: object
+      properties:
+        id_vinculo:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - pendente
+          - ativo
+          - revogado
+        data_inicio:
+          type: string
+          format: date-time
+      required:
+      - id_vinculo
+      - status
+      additionalProperties: false
+    RevogacaoVinculo:
+      type: object
+      properties:
+        motivo:
+          type: string
+          maxLength: 240
+      additionalProperties: false
+    ConsentimentoCriacao:
+      type: object
+      properties:
+        id_titular:
+          type: string
+          format: uuid
+        tipo_titular:
+          type: string
+          enum:
+          - idoso
+          - crianca
+        finalidade:
+          type: string
+        versao_termo:
+          type: string
+        aceito:
+          type: boolean
+          const: true
+        canal:
+          type: string
+          enum:
+          - web
+          description: 'Canal único do projeto: interface web React.'
+      description: No backend, verificar identidade, legitimidade e escopo do signatário; não confiar apenas
+        em id_titular. A base legal é definida pelo controlador e revisada na Entrega 5.
+      required:
+      - id_titular
+      - tipo_titular
+      - finalidade
+      - versao_termo
+      - aceito
+      - canal
+      additionalProperties: false
+    ConsentimentoResumo:
+      type: object
+      properties:
+        id_consentimento:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - ativo
+          - revogado
+        data_concessao:
+          type: string
+          format: date-time
+      required:
+      - id_consentimento
+      - status
+      - data_concessao
+      additionalProperties: false
+    SaberCriacao:
+      type: object
+      properties:
+        id_saber:
+          type: string
+          format: uuid
+        nivel:
+          type: string
+          enum:
+          - basico
+          - intermediario
+          - avancado
+        descricao_livre:
+          type: string
+          maxLength: 300
+      required:
+      - id_saber
+      - nivel
+      additionalProperties: false
+    DisponibilidadeCriacao:
+      type: object
+      properties:
+        dia_semana:
+          type: integer
+          minimum: 1
+          maximum: 7
+        hora_inicio:
+          type: string
+          pattern: ^[0-2][0-9]:[0-5][0-9]$
+        hora_fim:
+          type: string
+          pattern: ^[0-2][0-9]:[0-5][0-9]$
+        raio_km:
+          type: number
+          minimum: 0
+          maximum: 200
+      required:
+      - dia_semana
+      - hora_inicio
+      - hora_fim
+      - raio_km
+      additionalProperties: false
+    RegistroCriado:
+      type: object
+      properties:
+        id_registro:
+          type: string
+          format: uuid
+        status:
+          type: string
+      required:
+      - id_registro
+      - status
+      additionalProperties: false
+    CertidaoMockEntrada:
+      type: object
+      properties:
+        codigo_teste:
+          type: string
+          enum:
+          - TESTE_REGULAR
+          - TESTE_PENDENTE
+          - TESTE_IRREGULAR
+          description: Somente códigos fictícios; não enviar certidões reais.
+      required:
+      - codigo_teste
+      additionalProperties: false
+    CertidaoMockResultado:
+      type: object
+      properties:
+        id_certidao:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - regular
+          - pendente
+          - irregular
+        data_validade:
+          type:
+          - string
+          - 'null'
+          format: date
+        simulado:
+          type: boolean
+          const: true
+      required:
+      - id_certidao
+      - status
+      - simulado
+      additionalProperties: false
+    AutorizacaoCriancaCriacao:
+      type: object
+      properties:
+        id_responsavel_legal:
+          type: string
+          format: uuid
+        escopo:
+          type: string
+        id_consentimento:
+          type: string
+          format: uuid
+      description: Requer comprovar a legitimidade do responsável legal e respeitar o melhor interesse da criança.
+      required:
+      - id_responsavel_legal
+      - escopo
+      - id_consentimento
+      additionalProperties: false
+    PedidoCriacao:
+      type: object
+      properties:
+        id_instituicao:
+          type: string
+          format: uuid
+        id_turma:
+          type: string
+          format: uuid
+        id_saber:
+          type: string
+          format: uuid
+        descricao:
+          type: string
+          maxLength: 600
+        janela_inicio:
+          type: string
+          format: date-time
+        janela_fim:
+          type: string
+          format: date-time
+      required:
+      - id_instituicao
+      - id_turma
+      - id_saber
+      - descricao
+      - janela_inicio
+      - janela_fim
+      additionalProperties: false
+    PedidoResumo:
+      type: object
+      properties:
+        id_pedido:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - aberto
+          - em_analise
+          - fechado
+      required:
+      - id_pedido
+      - status
+      additionalProperties: false
+    SugestaoPareamento:
+      type: object
+      properties:
+        id_pareamento:
+          type: string
+          format: uuid
+        id_idoso:
+          type: string
+          format: uuid
+        escore_compatibilidade:
+          type: number
+          minimum: 0
+          maximum: 1
+        fatores:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum:
+          - sugerido
+      required:
+      - id_pareamento
+      - id_idoso
+      - escore_compatibilidade
+      - status
+      additionalProperties: false
+    AprovacaoCriacao:
+      type: object
+      properties:
+        decisao:
+          type: string
+          enum:
+          - aprovado
+          - rejeitado
+        justificativa:
+          type: string
+          maxLength: 500
+      required:
+      - decisao
+      additionalProperties: false
+    AprovacaoResultado:
+      type: object
+      properties:
+        id_pareamento:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - aprovado
+          - rejeitado
+        data_aprovacao:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id_pareamento
+      - status
+      additionalProperties: false
+    EncontroCriacao:
+      type: object
+      properties:
+        id_instituicao:
+          type: string
+          format: uuid
+        data_hora:
+          type: string
+          format: date-time
+        id_profissional_supervisor:
+          type: string
+          format: uuid
+      required:
+      - id_instituicao
+      - data_hora
+      - id_profissional_supervisor
+      additionalProperties: false
+    EncontroResumo:
+      type: object
+      properties:
+        id_encontro:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - agendado
+          - realizado
+          - cancelado
+        data_hora:
+          type: string
+          format: date-time
+      required:
+      - id_encontro
+      - status
+      - data_hora
+      additionalProperties: false
+    PresencaCriacao:
+      type: object
+      properties:
+        id_idoso:
+          type: string
+          format: uuid
+        presente:
+          type: boolean
+      required:
+      - id_idoso
+      - presente
+      additionalProperties: false
+    PredicaoContinuidade:
+      type: object
+      properties:
+        id_pareamento:
+          type: string
+          format: uuid
+        probabilidade:
+          type: number
+          minimum: 0
+          maximum: 1
+        versao_modelo:
+          type: string
+        fatores_explicativos:
+          type: array
+          items:
+            type: object
+            properties:
+              fator:
+                type: string
+              contribuicao:
+                type: number
+            required:
+            - fator
+            - contribuicao
+            additionalProperties: false
+        dados_sinteticos:
+          type: boolean
+          const: true
+      required:
+      - id_pareamento
+      - probabilidade
+      - versao_modelo
+      - fatores_explicativos
+      - dados_sinteticos
+      additionalProperties: false
+    UF:
+      type: object
+      required:
+      - sigla
+      - nome
+      additionalProperties: false
+      properties:
+        sigla:
+          type: string
+          enum:
+          - AC
+          - AL
+          - AM
+          - AP
+          - BA
+          - CE
+          - DF
+          - ES
+          - GO
+          - MA
+          - MG
+          - MS
+          - MT
+          - PA
+          - PB
+          - PE
+          - PI
+          - PR
+          - RJ
+          - RN
+          - RO
+          - RR
+          - RS
+          - SC
+          - SE
+          - SP
+          - TO
+          examples:
+          - MG
+        nome:
+          type: string
+          examples:
+          - Minas Gerais
+    PaginaMunicipios:
+      type: object
+      required:
+      - items
+      - pagina
+      - tamanho_pagina
+      - total
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Municipio'
+        pagina:
+          type: integer
+          minimum: 1
+        tamanho_pagina:
+          type: integer
+          minimum: 1
+          maximum: 500
+        total:
+          type: integer
+          minimum: 0
+    ResumoTerritorial:
+      type: object
+      required:
+      - escopo
+      - indicadores
+      additionalProperties: false
+      properties:
+        escopo:
+          type: string
+          enum:
+          - brasil
+          - uf
+        uf:
+          anyOf:
+          - type: string
+            enum:
+            - AC
+            - AL
+            - AM
+            - AP
+            - BA
+            - CE
+            - DF
+            - ES
+            - GO
+            - MA
+            - MG
+            - MS
+            - MT
+            - PA
+            - PB
+            - PE
+            - PI
+            - PR
+            - RJ
+            - RN
+            - RO
+            - RR
+            - RS
+            - SC
+            - SE
+            - SP
+            - TO
+          - type: 'null'
+          description: Nula no panorama nacional.
+        indicadores:
+          type: array
+          items:
+            $ref: '#/components/schemas/Indicador'
+  parameters:
+    UFQuery:
+      name: uf
+      in: query
+      required: false
+      description: Filtra os resultados pela UF escolhida. Sem uf, abrange o Brasil inteiro.
+      schema:
+        type: string
+        enum:
+        - AC
+        - AL
+        - AM
+        - AP
+        - BA
+        - CE
+        - DF
+        - ES
+        - GO
+        - MA
+        - MG
+        - MS
+        - MT
+        - PA
+        - PB
+        - PE
+        - PI
+        - PR
+        - RJ
+        - RN
+        - RO
+        - RR
+        - RS
+        - SC
+        - SE
+        - SP
+        - TO
+        description: Sigla oficial da UF (27 possibilidades incluindo DF).
+        examples:
+        - MG
+      example: MG

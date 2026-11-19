@@ -1,0 +1,37 @@
+digraph RedeSaber {
+  graph [rankdir=TB, pad="0.32", nodesep="0.36", ranksep="0.78", bgcolor="white", fontname="DejaVu Sans", label="REDE SABER 60+  |  ARQUITETURA PROPOSTA - BRASIL / WEB", labelloc=t, fontsize=22, fontcolor="#18314b", splines=polyline, newrank=true];
+  node [shape=box, style="filled,rounded", fontname="DejaVu Sans", fontsize=11, penwidth=1.1, color="#aebdca", fillcolor="#f8fafc", fontcolor="#20334c", margin="0.20,0.14"];
+  edge [color="#8498ab", penwidth=1.45, arrowsize=0.6];
+
+  subgraph cluster_data {
+    label="DADOS ABERTOS / PROCESSAMENTO NACIONAL"; color="#6cb59f"; bgcolor="#eefaf5"; style="rounded,filled"; fontcolor="#18664c"; fontsize=14;
+    ibge [label="IBGE / SIDRA\nCenso 2022", fillcolor="#dbf2e9"];
+    inep [label="INEP\nCenso Escolar", fillcolor="#dbf2e9"];
+    mds [label="MDS - agregados\nprevisto", fillcolor="#f4faf7", style="filled,rounded,dashed"];
+    cnes [label="DATASUS / CNES\nprevisto", fillcolor="#f4faf7", style="filled,rounded,dashed"];
+    etl [label="Python\ningestão nacional", fillcolor="#e3f7eb"];
+    bronze [label="BRONZE\nbruto por fonte e data", fillcolor="#e3f7eb"];
+    silver [label="SILVER\nlimpeza sem descartar UFs", fillcolor="#e3f7eb"];
+    gold [label="GOLD\nfatos e dimensões nacionais", fillcolor="#c8e9dc"];
+    obs [label="PostgreSQL\nesquema obs", fillcolor="#bcdfd3", shape=cylinder];
+    ibge -> etl; inep -> etl; mds -> etl [style=dashed]; cnes -> etl [style=dashed];
+    etl -> bronze -> silver -> gold -> obs;
+  }
+
+  subgraph cluster_plat {
+    label="PLATAFORMA RESTRITA / DADOS SINTETICOS"; color="#e4b063"; bgcolor="#fff8ef"; style="rounded,filled"; fontcolor="#925b1b"; fontsize=14;
+    rules [label="Spring Boot\nautorização e regras", fillcolor="#f8dfb6"];
+    plat [label="PostgreSQL\nesquema plat", fillcolor="#f6dcaa", shape=cylinder];
+    mocks [label="Mocks de integração\ngov.br / CPF / certidão / SUS", fillcolor="#fff4df", style="filled,rounded,dashed"];
+    ml [label="Regressão logística\ndados sintéticos", fillcolor="#fff0cf"];
+    agg [label="Controle de publicação\nagregação + supressão", fillcolor="#fff0cf"];
+    mocks -> rules [style=dashed]; rules -> plat; rules -> ml; plat -> agg;
+  }
+
+  api [label="API REST Spring Boot\n/obs público | /plat autenticado", fillcolor="#e4e5ff", color="#7476bd", penwidth=1.8];
+  react [label="PÁGINA WEB REACT\nObservatório + área restrita", fillcolor="#e4e5ff", color="#7476bd", penwidth=1.8];
+  uf [label="Filtro de UF na consulta\nBrasil / MG / SP / RJ / ...", fillcolor="#f0f0ff"];
+
+  obs -> api; api -> rules; api -> react [dir=both, label="JSON", fontsize=9]; react -> uf [style=dashed];
+  agg -> obs [style=dashed, label="somente agregados aprovados", fontsize=9, constraint=false];
+}
