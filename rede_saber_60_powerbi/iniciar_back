@@ -1,0 +1,6 @@
+## PARA INICIAR O BACKEND É NECESSARIO RODAR ESSES 2 COGIDOS E DPS SELECIONAR A PORTA LOCAL HOST QUE JA ABRE O web
+
+py -3.13 -m pip install -r requirements-web.txt
+
+
+py -3.13 app.py

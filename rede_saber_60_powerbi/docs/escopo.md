@@ -1,0 +1,5 @@
+# Escopo atualizado — Observatório HTML + cadastro familiar
+
+Observatório público: API IBGE, microdados INEP e importação opcional de MDS agregado, arquitetura medalhão nacional, painel HTML interativo com dois mapas, rankings, indicadores e filtros por UF e município. O Power BI foi substituído pelo HTML. DATASUS e demais fontes ainda não implementados. Não se afirma cumprimento de quatro fontes abertas enquanto não processadas e validadas.
+
+Plataforma restrita: protótipo acadêmico de cadastro por familiar, com vínculo, saberes, disponibilidade, consentimento simulado, consulta e revogação. O mesmo servidor oferece navegação entre áreas, mas somente o CSV agregado é exposto na rota pública. O token compartilhado local não é autenticação de produção. Dados fictícios apenas. Triagem pendente, sem autorização de encontros. Pedidos escolares, aprovação de pareamento, presença, autorização parental e integrações institucionais reais não foram implementados. Modelo preditivo e mobile retirados por decisão informada pelo grupo; confirmar com o docente. Não enviar o banco restrito ao GitHub.
