@@ -5,7 +5,13 @@ data/bronze/*
 data/silver/*
 data/gold/*
 !data/**/.gitkeep
+!data/gold/municipios.csv
+!data/gold/metadata.json
+data/geo/*
+!data/geo/.gitkeep
 *.sqlite3
 *.sqlite3-*
 .env
 *.tmp
+
+.pytest_cache/

@@ -14,6 +14,22 @@ class TestCadastro(unittest.TestCase):
         self.assertNotIn('nome',c.get('/obs/municipios').json()[0])
         self.assertEqual(c.get('/data/gold/municipios.csv').status_code,200)
         self.assertEqual(c.get('/prototipo_cadastro/restrito.sqlite3').status_code,404)
+    def test_navegacao(self):
+        for path in ('/', '/observatorio', '/cadastro/'):
+            response = c.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('text/html', response.headers['content-type'])
+            self.assertIn('href="/"', response.text)
+            self.assertIn('href="/observatorio"', response.text)
+            self.assertIn('href="/cadastro/"', response.text)
+        self.assertEqual(c.get('/observatorio.html').url.path, '/observatorio')
+        self.assertEqual(c.get('/inicio.html').url.path, '/')
+        self.assertEqual(c.get('/cadastro').url.path, '/cadastro/')
+        self.assertEqual(c.get('/cadastro/style.css').status_code, 200)
+        self.assertEqual(c.get('/cadastro/app.js').status_code, 200)
+        self.assertEqual(c.get('/health').json()['municipios'], 5570)
+        self.assertEqual(c.get('/docs').status_code, 200)
+        self.assertEqual(c.get('/geo/inexistente.geojson').status_code, 404)
     def test_restrito(self):
         self.assertEqual(c.get('/plat/idosos').status_code,401)
         self.assertEqual(c.get('/plat/sessao',headers=H).status_code,200)

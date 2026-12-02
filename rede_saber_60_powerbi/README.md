@@ -12,9 +12,13 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Use `-3.14` caso seja sua versão instalada. Se o ambiente já existir com FastAPI e Uvicorn, execute apenas o último comando. Alternativamente, execute INICIAR.bat.
+Use `-3.14` caso seja sua versão instalada. Se o ambiente já existir com FastAPI e Uvicorn, execute apenas o último comando. Alternativamente, execute iniciar_back.bat.
 
-Acesse **http://127.0.0.1:8002** (porta nova para evitar confusão com a versão anterior). Token demonstrativo `demo-local-60`. Não utilize Live Server para o cadastro.
+Acesse **http://127.0.0.1:8002** (porta nova para evitar confusão com a versão anterior). Token local demonstrativo `demo-local-60` (em produção, configure REDE_TOKEN). Não utilize Live Server para o cadastro.
+
+## Publicação
+
+Consulte [DEPLOY.md](docs/DEPLOY.md). A aplicação serve início, Observatório, cadastro e API no mesmo domínio. Para mapas sem acesso externo pelo navegador, baixe as malhas antes de usar localmente: `python scripts/baixar_malhas.py` (ou `python scripts/baixar_malhas.py BR MG` para Brasil e Minas Gerais). No Render, a etapa de build baixa as malhas automaticamente.
 
 ## Demonstração
 
@@ -28,6 +32,7 @@ Acesse **http://127.0.0.1:8002** (porta nova para evitar confusão com a versão
 
 - `notebooks/processamento_dados.ipynb`: coleta IBGE/INEP/MDS/CNES, Bronze/Silver/Gold e EDA. Rode no Colab somente se quiser regenerar os dados.
 - `data/gold/municipios.csv`: Gold pública já preenchida; o HTML também contém uma cópia de reserva.
+- `inicio.html`: contexto, arquitetura, fontes e navegação.
 - `observatorio.html`: Observatório público, preservado da versão anterior.
 - `app.py`: ponto de entrada simples do servidor local.
 - `prototipo_cadastro/main.py`: API FastAPI, SQLite, validação de CPF, cadastro, consentimento e proximidade.

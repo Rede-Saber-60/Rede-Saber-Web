@@ -10,7 +10,10 @@ from pydantic import BaseModel, Field, ConfigDict
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = Path(os.getenv('REDE_DB', str(ROOT/'prototipo_cadastro'/'restrito.sqlite3')))
-TOKEN = os.getenv('REDE_TOKEN', 'demo-local-60')
+TOKEN = os.getenv('REDE_TOKEN') or 'demo-local-60'
+if os.getenv('RENDER') and TOKEN == 'demo-local-60':
+    raise RuntimeError('Configure REDE_TOKEN no Render antes de iniciar.')
+DB.parent.mkdir(parents=True, exist_ok=True)
 PUBLIC_GOLD = ROOT/'data'/'gold'/'municipios.csv'
 VERSAO = '0.7.0'
 app = FastAPI(title='Rede Saber 60+ | Plataforma integrada', version=VERSAO)
@@ -269,12 +272,28 @@ def proximidade(id:int):
         return {'referencia':{'latitude':r['latitude'],'longitude':r['longitude'],'bairro':r['bairro']},'raio_km':r['distancia'],'triagem':status(r),'escolas':resultados[:100]}
 
 @app.get('/',include_in_schema=False)
+def inicio():
+    return FileResponse(ROOT/'inicio.html',media_type='text/html',headers={'Cache-Control':'no-cache'})
+
+@app.get('/inicio.html',include_in_schema=False)
+@app.get('/inicio',include_in_schema=False)
+def inicio_alias():
+    return RedirectResponse('/')
+
+@app.get('/observatorio',include_in_schema=False)
 def observatorio():
     return FileResponse(ROOT/'observatorio.html',media_type='text/html',headers={'Cache-Control':'no-cache'})
 
 @app.get('/observatorio.html',include_in_schema=False)
+@app.get('/observatorio/',include_in_schema=False)
 def observatorio_alias():
-    return RedirectResponse('/')
+    return RedirectResponse('/observatorio')
+
+@app.get('/health',include_in_schema=False)
+def health():
+    if not PUBLIC_GOLD.is_file():
+        raise HTTPException(503, 'Gold pública indisponível.')
+    return {'status':'ok','municipios':len(municipios())}
 
 @app.get('/data/gold/municipios.csv',include_in_schema=False)
 def dados_publicos():
@@ -289,4 +308,5 @@ async def no_cache_restrito(request,call_next):
         response.headers['Cache-Control']='no-store'
     return response
 
+app.mount('/geo',StaticFiles(directory=ROOT/'data'/'geo'),name='geo')
 app.mount('/cadastro',StaticFiles(directory=ROOT/'prototipo_cadastro'/'web',html=True),name='cadastro')

@@ -1,0 +1,21 @@
+{
+  "modo": "real",
+  "municipios": 5570,
+  "ufs": 27,
+  "ibge_ano": 2022,
+  "inep_ano": 2024,
+  "referencia_mds": "2024-12",
+  "municipios_com_mds": 5570,
+  "municipios_com_cnes": 5570,
+  "fontes": [
+    "IBGE SIDRA tabela 9514 — 2022",
+    "INEP Censo Escolar 2024",
+    "MDS relatório oficial municipal Bolsa Família — 2024-12",
+    "DATASUS CNES — estabelecimentos cadastrados distintos em dezembro de 2024 (não necessariamente ativos)"
+  ],
+  "erro_cnes": null,
+  "referencia_cnes": "2024-12",
+  "escolas_sem_valor_matriculas": 1779,
+  "municipios_matriculas_parciais": 1075,
+  "observacao": "Anos distintos. População infantil não mede vulnerabilidade; famílias beneficiárias não equivalem a crianças vulneráveis. Ausentes não são zero. Matrículas representam a soma dos valores informados; consultar cobertura por escolas."
+}
